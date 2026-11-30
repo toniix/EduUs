@@ -10,12 +10,14 @@ import {
   RotateCcw,
 } from "lucide-react";
 import aiIcon from "../../assets/icono.png";
+import { supabaseUrl, supabasePublishableKey } from "../../lib/supabase";
 
 // ─── Env (for direct fetch — supabase.functions.invoke doesn't support streaming) ──
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/opportunity-ai-chat`;
+const FUNCTION_URL = `${supabaseUrl}/functions/v1/opportunity-ai-chat`;
+const IS_LEGACY_JWT_KEY =
+  Boolean(supabasePublishableKey) &&
+  !supabasePublishableKey.startsWith("sb_publishable_");
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
@@ -403,8 +405,10 @@ function ChatPanel({ opportunity, onClose }) {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-            apikey: SUPABASE_ANON_KEY,
+            apikey: supabasePublishableKey,
+            ...(IS_LEGACY_JWT_KEY
+              ? { Authorization: `Bearer ${supabasePublishableKey}` }
+              : {}),
           },
           body: JSON.stringify({
             opportunityId,

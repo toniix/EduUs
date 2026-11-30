@@ -496,21 +496,14 @@ export async function deleteOpportunity(id, userRole = null) {
     // console.log("Image URL:", opportunity.image_url);
     if (opportunity.image_url) {
       try {
-        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-        const response = await fetch(
-          `${supabaseUrl}/functions/v1/delete-image`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ imageUrl: opportunity.image_url }),
-          },
-        );
+        const { data: result, error: invokeError } =
+          await supabase.functions.invoke("delete-image", {
+            body: { imageUrl: opportunity.image_url },
+          });
 
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
+        if (invokeError || !result?.success) {
           console.warn(
-            `Warning: Could not delete image from Cloudinary: ${result.error}`,
+            `Warning: Could not delete image from Cloudinary: ${invokeError?.message || result?.error}`,
           );
         }
       } catch (error) {

@@ -1,17 +1,30 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import {
+  escapeHtml,
+  getSupabaseAdminKey,
+  sanitizeHttpUrl,
+  verifyInternalSecret,
+} from "../_shared/security.ts"
 
 const resendApiKey = Deno.env.get('RESEND_API_KEY')
 const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
-const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+const supabaseServiceKey = getSupabaseAdminKey()
 
 const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
 serve(async (req) => {
+  const auth = verifyInternalSecret(req, 'x-webhook-secret', 'WEBHOOK_SECRET')
+  if (!auth.ok) {
+    return new Response(JSON.stringify({ error: auth.error }), {
+      status: auth.status,
+      headers: { 'Content-Type': 'application/json' }
+    })
+  }
+
   try {
     // ✅ Leer payload UNA SOLA VEZ
     const payload = await req.json()
-    console.log("Webhook payload:", payload)
 
     // ✅ Solo procesar INSERT
     if (payload.type !== 'INSERT') {
@@ -35,7 +48,11 @@ serve(async (req) => {
       throw new Error(`Error al buscar evento: ${eventError.message}`)
     }
 
-    const zoomLink = (event as any)?.event_access?.zoom_link || null
+    const rawEventAccess = (event as any)?.event_access
+    const rawZoomLink = Array.isArray(rawEventAccess)
+      ? rawEventAccess[0]?.zoom_link
+      : rawEventAccess?.zoom_link
+    const safeZoomLink = sanitizeHttpUrl(rawZoomLink)
 
     // 📅 Formatear fecha
     const eventDate = new Date(event.starts_at).toLocaleString('es-PE', {
@@ -49,6 +66,12 @@ serve(async (req) => {
       hour12: true
     })
 
+    const safeName = escapeHtml(record.name || 'Participante')
+    const safeTitle = escapeHtml(event.title || '')
+    const safeLocation = escapeHtml(event.location || 'Por confirmar')
+    const safeEventDate = escapeHtml(eventDate)
+    const safeEventSlug = encodeURIComponent(String(event.slug || ''))
+
     const locationRow = `
       <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
         <tr>
@@ -57,11 +80,15 @@ serve(async (req) => {
           </td>
           <td valign="middle" style="word-break: break-word;">
             <strong style="color: #374151; font-size: 13px; display: block; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Ubicación</strong>
-            <span class="detail-value" style="color: #1f2937; font-size: 16px; font-weight: 500;">${event.location || 'Por confirmar'}</span>
+            <span class="detail-value" style="color: #1f2937; font-size: 16px; font-weight: 500;">${safeLocation}</span>
           </td>
         </tr>
       </table>
     `;
+
+    const zoomLinkContent = safeZoomLink
+      ? `<a href="${escapeHtml(safeZoomLink)}" style="color: #e6461e; text-decoration: underline; font-weight: 500;">${escapeHtml(safeZoomLink)}</a>`
+      : 'Se enviará antes del evento';
 
     const zoomRow = `
       <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
@@ -71,7 +98,7 @@ serve(async (req) => {
           </td>
           <td valign="middle" style="word-break: break-word;">
             <strong style="color: #374151; font-size: 13px; display: block; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Enlace de Zoom</strong>
-            <span class="detail-value" style="color: #1f2937; font-size: 16px;"><a href="${zoomLink || '#'}" style="color: #e6461e; text-decoration: underline; font-weight: 500;">${zoomLink || 'Se enviará antes del evento'}</a></span>
+            <span class="detail-value" style="color: #1f2937; font-size: 16px;">${zoomLinkContent}</span>
           </td>
         </tr>
       </table>
@@ -140,7 +167,7 @@ serve(async (req) => {
           </div>
         </div>
 
-        <h2 style="color: #111827; margin: 0 0 16px 0; font-size: 24px; font-weight: 600;">¡Hola, ${record.name}!</h2>
+        <h2 style="color: #111827; margin: 0 0 16px 0; font-size: 24px; font-weight: 600;">¡Hola, ${safeName}!</h2>
         <p style="color: #6b7280; font-size: 16px; line-height: 1.7; margin: 0 0 32px 0;">
           Nos complace confirmarte que tu inscripción ha sido procesada exitosamente. Tu lugar está asegurado para nuestro próximo evento. ¡Te esperamos!
         </p>
@@ -153,7 +180,7 @@ serve(async (req) => {
           <!-- Título del evento -->
           <div style="border-left: 4px solid #e6461e; padding-left: 16px; margin-bottom: 24px;">
             <h3 style="color: #1f2937; margin: 0; font-size: 20px; font-weight: 700; line-height: 1.4;">
-              ${event.title}
+              ${safeTitle}
             </h3>
           </div>
 
@@ -165,7 +192,7 @@ serve(async (req) => {
               </td>
               <td valign="middle" style="word-break: break-word;">
                 <strong style="color: #374151; font-size: 13px; display: block; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Fecha y hora</strong>
-                <span class="detail-value" style="color: #1f2937; font-size: 16px; font-weight: 500;">${eventDate}</span>
+                <span class="detail-value" style="color: #1f2937; font-size: 16px; font-weight: 500;">${safeEventDate}</span>
               </td>
             </tr>
           </table>
@@ -184,7 +211,7 @@ serve(async (req) => {
               <!-- Botón Detalles del Evento -->
               <td style="padding: 0 8px;">
                 <a
-                  href="https://eduus.club/eventos/${event.slug}"
+                  href="https://eduus.club/eventos/${safeEventSlug}"
                   style="background: linear-gradient(135deg, #e6461e 0%, #d83c16 100%); color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; text-align: center; min-width: 140px;"
                 >
                   Ver detalles

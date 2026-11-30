@@ -1,9 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { getCorsHeaders, verifyUserAndRole } from "../_shared/security.ts"
 
 // Tamaño máximo: 5MB
 const MAX_FILE_SIZE = 5 * 1024 * 1024
@@ -11,6 +7,8 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']
 
 serve(async (req) => {
+  const corsHeaders = getCorsHeaders(req)
+
   // Manejar preflight OPTIONS request
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -24,12 +22,12 @@ serve(async (req) => {
   }
 
   try {
-    // Verificar autenticación del usuario
-    const authHeader = req.headers.get('Authorization')
-    if (!authHeader) {
+    // Verificar autenticación y rol del usuario (solo admin o editor)
+    const auth = await verifyUserAndRole(req, ['admin', 'editor'])
+    if (!auth.ok) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Se requiere autenticación' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ success: false, error: auth.error }),
+        { status: auth.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
@@ -152,7 +150,7 @@ serve(async (req) => {
 })
 
 // Función para generar signature SHA1
-async function generateSignature(stringToSign, apiSecret) {
+async function generateSignature(stringToSign: string, _apiSecret?: string) {
   const msgBuffer = new TextEncoder().encode(stringToSign)
   const hashBuffer = await crypto.subtle.digest('SHA-1', msgBuffer)
   const hashArray = Array.from(new Uint8Array(hashBuffer))
