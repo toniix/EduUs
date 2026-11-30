@@ -80,17 +80,18 @@ const Footer = () => {
             </h3>
 
             <div className="flex gap-4">
-              {socialLinks.map((social, index) => (
+              {socialLinks.map((social) => (
                 <a
                   key={social.href}
                   href={social.href}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label={social.name}
                   className={`p-3 rounded-xl transition-all duration-300 hover:shadow-lg hover:-translate-y-1 text-white group ${social.color}`}
                   style={{ backgroundColor: "rgba(34, 34, 34, 0.8)" }}
                   title={social.name}
                 >
-                  <social.icon className="h-5 w-5" />
+                  <social.icon className="h-5 w-5" aria-hidden="true" />
                 </a>
               ))}
             </div>

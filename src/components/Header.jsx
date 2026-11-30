@@ -134,10 +134,11 @@ export default function Header() {
             ) : isAuthenticated ? (
               <UserMenu />
             ) : (
-              <Link to="/login">
-                <button type="button" className="bg-primary text-white text-sm font-semibold px-5 py-2 rounded-xl hover:bg-primary/90 active:scale-95 transition-all duration-150 shadow-sm shadow-primary/25">
-                  Iniciar sesión
-                </button>
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center bg-primary text-white text-sm font-semibold px-5 py-2 rounded-xl hover:bg-primary/90 active:scale-95 transition-all duration-150 shadow-sm shadow-primary/25"
+              >
+                Iniciar sesión
               </Link>
             )}
           </div>
@@ -173,8 +174,10 @@ export default function Header() {
         role="dialog"
         aria-modal="true"
         aria-label="Menú de navegación"
-        className={`fixed top-0 right-0 z-50 h-full w-72 bg-white/95 backdrop-blur-xl shadow-2xl border-l border-black/5 flex flex-col md:hidden transition-transform duration-300 ease-out ${
-          isOpen ? "translate-x-0" : "translate-x-full"
+        aria-hidden={!isOpen}
+        inert={!isOpen}
+        className={`fixed top-0 right-0 z-50 h-full w-72 bg-white/95 backdrop-blur-xl shadow-2xl border-l border-black/5 flex flex-col md:hidden transition-[transform,visibility] duration-300 ease-out ${
+          isOpen ? "translate-x-0 visible" : "translate-x-full invisible"
         }`}
       >
         {/* Drawer header */}
@@ -251,11 +254,9 @@ export default function Header() {
             <Link
               to="/login"
               onClick={() => setIsOpen(false)}
-              className="block"
+              className="block w-full text-center bg-primary text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-primary/90 active:scale-95 transition-all duration-150"
             >
-              <button type="button" className="w-full bg-primary text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-primary/90 active:scale-95 transition-all duration-150">
-                Iniciar sesión
-              </button>
+              Iniciar sesión
             </Link>
           )}
         </div>
