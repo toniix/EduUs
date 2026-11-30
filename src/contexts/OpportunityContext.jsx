@@ -1,9 +1,12 @@
+/* eslint-disable react-refresh/only-export-components */
 import {
   createContext,
   useState,
   useReducer,
   useCallback,
   useEffect,
+  useMemo,
+  useRef,
 } from "react";
 import { opportunitiesService } from "../services/fetchOpportunityService";
 
@@ -16,7 +19,7 @@ const initialState = {
   error: null,
   totalCount: 0,
   totalPages: 0,
-  filterOptions: { types: [], modalities: [], locations: [] },
+  filterOptions: { modalities: [], categories: [], countries: [] },
 };
 
 function opportunitiesReducer(state, action) {
@@ -69,14 +72,18 @@ export const OpportunitiesProvider = ({ children }) => {
     sortOrder: "desc",
   });
 
+  const requestIdRef = useRef(0);
+
   // Función para cargar oportunidades
   const fetchOpportunities = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     try {
       dispatch({ type: "FETCH_START" });
       const result = await opportunitiesService.getOpportunitiesWithFilters(
         filters,
         pagination,
       );
+      if (requestId !== requestIdRef.current) return;
       dispatch({
         type: "FETCH_SUCCESS",
         payload: {
@@ -86,6 +93,7 @@ export const OpportunitiesProvider = ({ children }) => {
         },
       });
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       console.error("Error fetching opportunities:", err);
       dispatch({ type: "FETCH_ERROR", payload: err.message });
     }
@@ -152,23 +160,39 @@ export const OpportunitiesProvider = ({ children }) => {
   }, [fetchFilterOptions]);
 
   // Valor del contexto que se proporcionará a los componentes hijos
-  const contextValue = {
-    // Estados
-    opportunities,
-    loading,
-    error,
-    totalCount,
-    totalPages,
-    filterOptions,
-    filters,
-    pagination,
+  const contextValue = useMemo(
+    () => ({
+      // Estados
+      opportunities,
+      loading,
+      error,
+      totalCount,
+      totalPages,
+      filterOptions,
+      filters,
+      pagination,
 
-    // Acciones
-    updateFilters,
-    clearFilters,
-    updatePagination,
-    refetch,
-  };
+      // Acciones
+      updateFilters,
+      clearFilters,
+      updatePagination,
+      refetch,
+    }),
+    [
+      opportunities,
+      loading,
+      error,
+      totalCount,
+      totalPages,
+      filterOptions,
+      filters,
+      pagination,
+      updateFilters,
+      clearFilters,
+      updatePagination,
+      refetch,
+    ],
+  );
 
   return (
     <OpportunitiesContext.Provider value={contextValue}>

@@ -376,25 +376,42 @@ class OpportunitiesService {
    */
   async getFilterOptions() {
     try {
-      // Obtener categorías únicas
-      const { data: categories } = await supabase
-        .from("categories")
-        .select("id, name")
-        .order("name", { ascending: true });
+      const [categoriesRes, modalitiesRes, countriesRes] = await Promise.all([
+        supabase
+          .from("categories")
+          .select("id, name")
+          .order("name", { ascending: true }),
+        supabase
+          .from("opportunities")
+          .select("modality")
+          .not("modality", "is", null)
+          .order("modality", { ascending: true }),
+        supabase
+          .from("opportunities")
+          .select("country")
+          .not("country", "is", null)
+          .order("country", { ascending: true }),
+      ]);
 
-      // Obtener modalidades únicas
-      const { data: modalities } = await supabase
-        .from("opportunities")
-        .select("modality")
-        .not("modality", "is", null)
-        .order("modality", { ascending: true });
+      if (categoriesRes.error) {
+        throw new Error(
+          `Error fetching categories filter options: ${categoriesRes.error.message}`,
+        );
+      }
+      if (modalitiesRes.error) {
+        throw new Error(
+          `Error fetching modalities filter options: ${modalitiesRes.error.message}`,
+        );
+      }
+      if (countriesRes.error) {
+        throw new Error(
+          `Error fetching countries filter options: ${countriesRes.error.message}`,
+        );
+      }
 
-      // Obtener países únicos
-      const { data: countries } = await supabase
-        .from("opportunities")
-        .select("country")
-        .not("country", "is", null)
-        .order("country", { ascending: true });
+      const categories = categoriesRes.data || [];
+      const modalities = modalitiesRes.data || [];
+      const countries = countriesRes.data || [];
 
       return {
         modalities: [...new Set(modalities.map((item) => item.modality))],
