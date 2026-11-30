@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { eventsService } from "../services/eventsService";
+import { homePopupsService } from "../services/homePopupsService";
 
 const PROMO_DELAY_MS = 1500;
 
@@ -11,7 +12,14 @@ const PROMO_DELAY_MS = 1500;
 function calcCountdown(targetIso) {
   const diff = new Date(targetIso) - new Date();
   if (diff <= 0) {
-    return { days: 0, hours: 0, minutes: 0, seconds: 0, isUrgent: false, isExpired: true };
+    return {
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+      isUrgent: false,
+      isExpired: true,
+    };
   }
   const totalSeconds = Math.floor(diff / 1000);
   const days = Math.floor(totalSeconds / 86400);
@@ -24,13 +32,18 @@ function calcCountdown(targetIso) {
 }
 
 /** Clave de localStorage por id de evento */
-const dismissKey = (id) => `promo-dismissed-${id}`;
+const eventDismissKey = (id) => `promo-dismissed-${id}`;
+
+/** Clave de localStorage por id de pop-up de imagen */
+const imageDismissKey = (id) => `promo-image-dismissed-${id}`;
 
 /**
- * Hook que encapsula toda la lógica del modal promocional.
- * Retorna: { isOpen, event, isLoading, countdown, close, openRegister }
+ * Hook que encapsula toda la lógica del modal promocional del Home
+ * (soporta pop-up de imagen 4:5 o modal de evento promocional, mutuamente excluyentes).
  */
 export function usePromoModal() {
+  const [promoType, setPromoType] = useState(null); // "image" | "event" | null
+  const [imagePopup, setImagePopup] = useState(null);
   const [event, setEvent] = useState(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -40,34 +53,61 @@ export function usePromoModal() {
   const timerRef = useRef(null);
   const intervalRef = useRef(null);
 
-  // 1. Fetch del evento promo al montar
+  // 1. Fetch paralelo del pop-up de imagen activo y del evento promo al montar
   useEffect(() => {
     let cancelled = false;
 
     const fetchPromo = async () => {
       try {
-        const data = await eventsService.getPromoEvent();
+        const [activeImagePopup, activeEvent] = await Promise.all([
+          homePopupsService.getActivePopup(),
+          eventsService.getPromoEvent(),
+        ]);
+
         if (cancelled) return;
 
-        if (!data) {
+        // Resolver UN solo modal activo: pop-up de imagen tiene prioridad si existe
+        if (activeImagePopup) {
+          const dismissed = localStorage.getItem(
+            imageDismissKey(activeImagePopup.id),
+          );
+          if (dismissed) {
+            setIsLoading(false);
+            return;
+          }
+
+          setPromoType("image");
+          setImagePopup(activeImagePopup);
+          setEvent(null);
           setIsLoading(false);
+
+          timerRef.current = setTimeout(() => {
+            if (!cancelled) setIsOpen(true);
+          }, PROMO_DELAY_MS);
           return;
         }
 
-        // 2. Verificar localStorage
-        const dismissed = localStorage.getItem(dismissKey(data.id));
-        if (dismissed) {
+        if (activeEvent) {
+          const dismissed = localStorage.getItem(
+            eventDismissKey(activeEvent.id),
+          );
+          if (dismissed) {
+            setIsLoading(false);
+            return;
+          }
+
+          setPromoType("event");
+          setEvent(activeEvent);
+          setImagePopup(null);
           setIsLoading(false);
+
+          timerRef.current = setTimeout(() => {
+            if (!cancelled) setIsOpen(true);
+          }, PROMO_DELAY_MS);
           return;
         }
 
-        setEvent(data);
         setIsLoading(false);
-
-        // 3. Abrir modal después de 1.5s
-        timerRef.current = setTimeout(() => {
-          if (!cancelled) setIsOpen(true);
-        }, PROMO_DELAY_MS);
       } catch {
         if (!cancelled) setIsLoading(false);
       }
@@ -81,24 +121,26 @@ export function usePromoModal() {
     };
   }, []);
 
-  // 4. Countdown en tiempo real mientras el modal está abierto
+  // 2. Countdown en tiempo real mientras el modal de evento está abierto
   useEffect(() => {
-    if (!isOpen || !event?.starts_at) return;
+    if (!isOpen || promoType !== "event" || !event?.starts_at) return;
 
     const tick = () => setCountdown(calcCountdown(event.starts_at));
-    tick(); // ejecutar inmediatamente
+    tick();
     intervalRef.current = setInterval(tick, 1000);
 
     return () => clearInterval(intervalRef.current);
-  }, [isOpen, event]);
+  }, [isOpen, promoType, event]);
 
   const close = useCallback(() => {
-    if (event) {
-      localStorage.setItem(dismissKey(event.id), "true");
+    if (promoType === "image" && imagePopup) {
+      localStorage.setItem(imageDismissKey(imagePopup.id), "true");
+    } else if (promoType === "event" && event) {
+      localStorage.setItem(eventDismissKey(event.id), "true");
     }
     setIsOpen(false);
     clearInterval(intervalRef.current);
-  }, [event]);
+  }, [promoType, imagePopup, event]);
 
   const openRegister = useCallback(() => {
     setIsOpen(false);
@@ -112,6 +154,8 @@ export function usePromoModal() {
 
   return {
     isOpen,
+    promoType,
+    imagePopup,
     event,
     isLoading,
     countdown,

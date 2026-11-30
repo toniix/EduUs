@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Globe,
   Sparkles,
+  Megaphone,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
@@ -26,6 +27,7 @@ const ALL_MENU_ITEMS = [
   },
   { icon: <Tag />, label: "Categorías", value: "categories", adminOnly: false },
   { icon: <Calendar />, label: "Eventos", value: "events", adminOnly: false },
+  { icon: <Megaphone />, label: "Pop-ups", value: "popups", adminOnly: false },
   {
     icon: <ClipboardList />,
     label: "Inscripciones",
