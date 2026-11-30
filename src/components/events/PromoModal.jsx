@@ -1,13 +1,14 @@
+import { useEffect } from "react";
 import { X, Timer, Calendar, MapPin, Ticket, Zap } from "lucide-react";
 import { usePromoModal } from "../../hooks/usePromoModal";
 import {
   categoryConfig,
-  modalityConfig,
   formatEventDate,
 } from "../../utils/events";
 import { m, AnimatePresence } from "framer-motion";
 import { optimizeCloudinaryUrl } from "../../utils/cloudinaryOptimize";
 import { useNavigate } from "react-router-dom";
+import ImagePromoModal from "../home/ImagePromoModal";
 
 const PLACEHOLDER_SVG =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='260' viewBox='0 0 600 260'%3E%3Crect width='600' height='260' fill='%23e5e7eb'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='16' fill='%239ca3af'%3ESin imagen%3C/text%3E%3C/svg%3E";
@@ -52,23 +53,50 @@ export default function PromoModal() {
   const navigate = useNavigate();
   const {
     isOpen,
+    promoType,
+    imagePopup,
     event,
     isLoading,
     countdown,
     close,
   } = usePromoModal();
 
-  if (isLoading || !event) {
+  // Cerrar con Escape cuando el modal de evento está abierto
+  useEffect(() => {
+    if (!isOpen || promoType !== "event") return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, promoType, close]);
+
+  if (isLoading) {
+    return null;
+  }
+
+  if (promoType === "image" && imagePopup) {
+    return (
+      <ImagePromoModal
+        isOpen={isOpen}
+        popup={imagePopup}
+        onClose={close}
+      />
+    );
+  }
+
+  if (promoType !== "event" || !event) {
     return null;
   }
 
   const catCfg = categoryConfig[event.category] || {
     label: event.category,
     badgeClass: "bg-gray-100 text-gray-700 border-gray-200",
-  };
-  const modalCfg = modalityConfig[event.modality] || {
-    label: event.modality,
-    icon: "📍",
   };
 
   const description =
@@ -84,14 +112,19 @@ export default function PromoModal() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md px-4 sm:px-6"
+            onClick={close}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md px-4 sm:px-6 overscroll-contain"
           >
             <m.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={event.title}
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="bg-gray-900 rounded-[2rem] shadow-2xl w-full max-w-4xl overflow-hidden relative flex flex-col md:flex-row border border-white/10 max-h-[90vh] md:max-h-none overflow-y-auto md:overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+              className="bg-gray-900 rounded-[2rem] shadow-2xl w-full max-w-4xl overflow-hidden relative flex flex-col md:flex-row border border-white/10 max-h-[90vh] md:max-h-none overflow-y-auto md:overflow-hidden overscroll-contain"
             >
               {/* Botón X superior derecho (capa superior) */}
               <button type="button"

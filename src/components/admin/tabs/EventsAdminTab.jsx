@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useAdminEvents } from "../../../hooks/useEvents";
 import { eventsService } from "../../../services/eventsService";
+import { homePopupsService } from "../../../services/homePopupsService";
 import {
   categoryConfig,
   modalityConfig,
@@ -178,9 +179,16 @@ export default function EventsAdminTab() {
       }
     }
 
-    const message = isPromo
+    let message = isPromo
       ? `¿Deseas desmarcar "${event.title}" del modal promocional?`
       : `¿Deseas marcar "${event.title}" como el modal promocional? Esto reemplazará el evento promo actual.`;
+
+    if (!isPromo) {
+      const activeImagePopup = await homePopupsService.getActivePopup();
+      if (activeImagePopup) {
+        message = `¿Deseas marcar "${event.title}" como el modal promocional?\n\nEsto desactivará automáticamente el pop-up de imagen activo "${activeImagePopup.title}".`;
+      }
+    }
 
     setConfirmModal({
       open: true,
