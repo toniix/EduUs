@@ -1,5 +1,19 @@
 import { supabase } from "../lib/supabase";
 
+/**
+ * Sanitiza el término de búsqueda eliminando caracteres de control de PostgREST
+ * antes de interpolarlo en filtros .or(...).
+ * @param {string} search
+ * @returns {string}
+ */
+function sanitizeSearchTerm(search) {
+  if (!search || typeof search !== "string") return "";
+  return search
+    .replace(/[,()"'\\*]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 class OpportunitiesService {
   /**
    * Aplica filtros a las oportunidades
@@ -58,8 +72,9 @@ class OpportunitiesService {
       }
 
       // Búsqueda por texto (título, descripción, ubicación o país)
-      if (search && search.trim() !== "") {
-        const term = `%${search.trim()}%`;
+      const sanitizedSearch = sanitizeSearchTerm(search);
+      if (sanitizedSearch !== "") {
+        const term = `%${sanitizedSearch}%`;
         query = query.or(
           `title.ilike.${term},description.ilike.${term},location.ilike.${term},country.ilike.${term}`,
         );
