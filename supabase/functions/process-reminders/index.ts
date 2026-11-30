@@ -2,15 +2,12 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { getEmailTemplate } from './email-template.ts';
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type'
-};
+import { getCorsHeaders, getSupabaseAdminKey, verifyInternalSecret } from "../_shared/security.ts";
 // Configuración
 const config = {
   supabase: {
     url: Deno.env.get('SUPABASE_URL') || '',
-    key: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+    key: getSupabaseAdminKey()
   },
   resend: {
     apiKey: Deno.env.get('RESEND_API_KEY') || '',
@@ -58,11 +55,27 @@ interface Reminder {
   };
 }
 serve(async (req)=>{
+  const corsHeaders = getCorsHeaders(req, 'x-cron-secret');
   if (req.method === 'OPTIONS') {
     return new Response('ok', {
       headers: corsHeaders
     });
   }
+
+  const auth = verifyInternalSecret(req, 'x-cron-secret', 'CRON_SECRET');
+  if (!auth.ok) {
+    return new Response(JSON.stringify({
+      success: false,
+      error: auth.error
+    }), {
+      headers: {
+        ...corsHeaders,
+        'Content-Type': 'application/json'
+      },
+      status: auth.status
+    });
+  }
+
   try {
     const supabaseClient = createClient(
       config.supabase.url,
@@ -116,7 +129,7 @@ serve(async (req)=>{
     for(let i = 0; i < reminders.length; i++){
       const reminder: Reminder = reminders[i];
       try {
-        console.log(`📤 [${i + 1}/${reminders.length}] Procesando recordatorio ${reminder.id} para ${reminder.profiles.email}`);
+        console.log(`📤 [${i + 1}/${reminders.length}] Procesando recordatorio ${reminder.id}`);
 
         // Enviar email con rate limiting
         const emailResult = await sendReminderEmailWithRateLimit(reminder, config.resend.apiKey, config.rateLimit.delayMs);
@@ -130,10 +143,8 @@ serve(async (req)=>{
             console.error(`⚠️ Error actualizando estado del recordatorio ${reminder.id}:`, updateError);
           }
           results.push({
-            id: reminder.id,
-            status: 'sent',
-            email: reminder.profiles.email,
-            opportunity: reminder.opportunities.title
+            reminderId: reminder.id,
+            status: 'sent'
           });
           successCount++;
           
@@ -149,11 +160,9 @@ serve(async (req)=>{
           sent_at: now.toISOString()
         }).eq('id', reminder.id);
         results.push({
-          id: reminder.id,
+          reminderId: reminder.id,
           status: 'failed',
-          error: emailError.message,
-          email: reminder.profiles.email,
-          opportunity: reminder.opportunities.title
+          error: emailError instanceof Error ? emailError.message : 'Error enviando email'
         });
         failedCount++;
       }

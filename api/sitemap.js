@@ -1,19 +1,49 @@
 import { createClient } from "@supabase/supabase-js";
 
+const escapeXml = (str) =>
+  String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+
 export default async function handler(req, res) {
-  const supabase = createClient(
-    process.env.SUPABASE_URL,
-    process.env.SUPABASE_ANON_KEY,
-  );
+  const supabaseUrl =
+    process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const supabaseKey =
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-  // Traer todas las oportunidades con slug y fecha de actualización
-  const { data, error } = await supabase
-    .from("opportunities")
-    .select("id, slug, updated_at")
-    .order("updated_at", { ascending: false });
+  if (!supabaseUrl || !supabaseKey) {
+    return res.status(500).send("Missing Supabase configuration");
+  }
 
-  if (error) {
+  const supabase = createClient(supabaseUrl, supabaseKey);
+
+  // Traer oportunidades publicadas y eventos publicados en paralelo
+  const [opportunitiesRes, eventsRes] = await Promise.all([
+    supabase
+      .from("opportunities")
+      .select("id, slug, updated_at")
+      .eq("is_published", true)
+      .order("updated_at", { ascending: false }),
+    supabase
+      .from("events")
+      .select("slug, created_at, starts_at")
+      .eq("status", "published")
+      .not("slug", "is", null)
+      .order("created_at", { ascending: false }),
+  ]);
+
+  if (opportunitiesRes.error) {
     return res.status(500).send("Error generating sitemap");
+  }
+
+  if (eventsRes.error) {
+    console.error("Error fetching events for sitemap:", eventsRes.error);
   }
 
   const baseUrl = "https://eduus.club";
@@ -21,22 +51,22 @@ export default async function handler(req, res) {
 
   // Rutas estáticas con prioridad y frecuencia de cambio adecuadas
   const staticRoutes = [
-    { path: "",          changefreq: "weekly",  priority: "1.0" },
+    { path: "", changefreq: "weekly", priority: "1.0" },
     { path: "/nosotros", changefreq: "monthly", priority: "0.8" },
-    { path: "/unete",    changefreq: "monthly", priority: "0.8" },
+    { path: "/unete", changefreq: "monthly", priority: "0.8" },
     { path: "/edutracker", changefreq: "daily", priority: "0.9" },
     { path: "/privacidad", changefreq: "yearly", priority: "0.3" },
-    { path: "/terminos",   changefreq: "yearly", priority: "0.3" },
+    { path: "/terminos", changefreq: "yearly", priority: "0.3" },
   ];
 
   // Generar XML de cada URL como bloque limpio y consistente
   const buildUrlEntry = (loc, lastmod, changefreq, priority) =>
     [
       "  <url>",
-      `    <loc>${loc}</loc>`,
-      `    <lastmod>${lastmod}</lastmod>`,
-      `    <changefreq>${changefreq}</changefreq>`,
-      `    <priority>${priority}</priority>`,
+      `    <loc>${escapeXml(loc)}</loc>`,
+      `    <lastmod>${escapeXml(lastmod)}</lastmod>`,
+      `    <changefreq>${escapeXml(changefreq)}</changefreq>`,
+      `    <priority>${escapeXml(priority)}</priority>`,
       "  </url>",
     ].join("\n");
 
@@ -51,11 +81,25 @@ export default async function handler(req, res) {
     )
     .join("\n");
 
-  const opportunityUrls = (data || [])
+  const opportunityUrls = (opportunitiesRes.data || [])
     .map((item) =>
       buildUrlEntry(
-        `${baseUrl}/edutracker/oportunidad/${item.slug || item.id}`,
+        `${baseUrl}/edutracker/oportunidad/${encodeURIComponent(item.slug || item.id)}`,
         new Date(item.updated_at || today).toISOString().split("T")[0],
+        "weekly",
+        "0.7",
+      ),
+    )
+    .join("\n");
+
+  const eventUrls = (eventsRes.data || [])
+    .filter((item) => item.slug)
+    .map((item) =>
+      buildUrlEntry(
+        `${baseUrl}/eventos/${encodeURIComponent(item.slug)}`,
+        new Date(item.created_at || item.starts_at || today)
+          .toISOString()
+          .split("T")[0],
         "weekly",
         "0.7",
       ),
@@ -67,8 +111,11 @@ export default async function handler(req, res) {
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     staticUrls,
     opportunityUrls,
+    eventUrls,
     "</urlset>",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   // Cache de 24 horas (los crawlers revisan aprox. cada 24 h)
   res.setHeader("Content-Type", "application/xml; charset=utf-8");

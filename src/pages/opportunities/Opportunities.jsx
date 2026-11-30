@@ -5,7 +5,7 @@ import Pagination from "../../components/Pagination";
 import OpportunityList from "../../components/opportunities/OpportunityList";
 import SearchHeader from "../../components/opportunities/SearchHeader";
 import ResultsSummary from "../../components/opportunities/ResultsSummary";
-import InlineLoading from "../../components/ui/LoadingSpinner";
+import OpportunityListSkeleton from "../../components/opportunities/OpportunityListSkeleton";
 import NotFoundOpportunities from "../../components/opportunities/NotFoundOpportunities";
 import { useOpportunities } from "../../hooks/useOpportunities";
 import {
@@ -650,8 +650,8 @@ const Opportunities = () => {
 
                   {/* Contenido Principal de Oportunidades */}
                   <main className="flex-1">
-                    {loading && allOpportunities.length === 0 ? (
-                      <InlineLoading message="Cargando oportunidades..." />
+                    {loading ? (
+                      <OpportunityListSkeleton count={6} />
                     ) : (
                       <>
                         {/* Resumen de resultados */}

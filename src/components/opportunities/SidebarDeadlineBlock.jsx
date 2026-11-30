@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 
 const SidebarDeadlineBlock = ({ deadline, isExpired }) => {
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0 });
@@ -46,7 +46,7 @@ const SidebarDeadlineBlock = ({ deadline, isExpired }) => {
 
   if (isExpired) {
     return (
-      <motion.div
+      <m.div
         className="rounded-xl border border-red-200 bg-red-50/50 p-4 text-center"
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -58,7 +58,7 @@ const SidebarDeadlineBlock = ({ deadline, isExpired }) => {
         <p className="text-sm font-medium text-red-700">
           Esta oportunidad ya no recibe postulaciones.
         </p>
-      </motion.div>
+      </m.div>
     );
   }
 
@@ -69,7 +69,7 @@ const SidebarDeadlineBlock = ({ deadline, isExpired }) => {
   });
 
   return (
-    <motion.div
+    <m.div
       className="rounded-xl bg-gray-50/50 border border-gray-150 p-4 space-y-3"
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
@@ -119,7 +119,7 @@ const SidebarDeadlineBlock = ({ deadline, isExpired }) => {
           </span>
         </div>
       </div>
-    </motion.div>
+    </m.div>
   );
 };
 

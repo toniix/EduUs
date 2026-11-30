@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import {
   X,
   Send,
@@ -9,13 +9,15 @@ import {
   AlertCircle,
   RotateCcw,
 } from "lucide-react";
-import aiIcon from "../../assets/icono.png";
+import aiIcon from "../../assets/icono.webp";
+import { supabaseUrl, supabasePublishableKey } from "../../lib/supabase";
 
 // ─── Env (for direct fetch — supabase.functions.invoke doesn't support streaming) ──
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/opportunity-ai-chat`;
+const FUNCTION_URL = `${supabaseUrl}/functions/v1/opportunity-ai-chat`;
+const IS_LEGACY_JWT_KEY =
+  Boolean(supabasePublishableKey) &&
+  !supabasePublishableKey.startsWith("sb_publishable_");
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
@@ -186,7 +188,7 @@ function MessageBubble({ message, isStreaming = false }) {
   const isEmpty = !message.content && !isError;
 
   return (
-    <motion.div
+    <m.div
       className={`flex gap-3 ${isAssistant ? "items-start" : "items-start flex-row-reverse"}`}
       initial={{ opacity: 0, y: 10, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -226,7 +228,7 @@ function MessageBubble({ message, isStreaming = false }) {
             /* Loading dots inside the single assistant bubble */
             <div className="flex gap-1.5 items-center h-4 py-0.5 px-0.5">
               {[0, 1, 2].map((i) => (
-                <motion.span
+                <m.span
                   key={i}
                   className="w-1.5 h-1.5 rounded-full bg-secondary shadow-[0_0_6px_rgba(77,185,169,0.8)]"
                   animate={{ y: [0, -5, 0], opacity: [0.4, 1, 0.4] }}
@@ -244,7 +246,7 @@ function MessageBubble({ message, isStreaming = false }) {
               {renderMarkdown(message.content)}
               {/* Blinking cursor while streaming this specific message */}
               {isStreaming && (
-                <motion.span
+                <m.span
                   className="inline-block w-1.5 h-3.5 bg-secondary ml-0.5 align-middle rounded-full shadow-[0_0_8px_rgba(77,185,169,0.9)]"
                   animate={{ opacity: [1, 0] }}
                   transition={{
@@ -261,7 +263,7 @@ function MessageBubble({ message, isStreaming = false }) {
           <span className="whitespace-pre-wrap">{message.content}</span>
         )}
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -403,8 +405,10 @@ function ChatPanel({ opportunity, onClose }) {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-            apikey: SUPABASE_ANON_KEY,
+            apikey: supabasePublishableKey,
+            ...(IS_LEGACY_JWT_KEY
+              ? { Authorization: `Bearer ${supabasePublishableKey}` }
+              : {}),
           },
           body: JSON.stringify({
             opportunityId,
@@ -544,7 +548,7 @@ function ChatPanel({ opportunity, onClose }) {
   const lastMsgIsError = messages.at(-1)?.isError === true && !isBusy;
 
   return (
-    <motion.div
+    <m.div
       role="dialog"
       aria-modal="true"
       aria-label="Asistente EDUCITO"
@@ -624,7 +628,7 @@ function ChatPanel({ opportunity, onClose }) {
         {/* Suggested questions — inside scroll, under welcome message */}
         <AnimatePresence>
           {showSuggestions && (
-            <motion.div
+            <m.div
               key="suggestions"
               className="flex flex-col gap-2 pt-1"
               initial={{ opacity: 0, y: 6 }}
@@ -646,7 +650,7 @@ function ChatPanel({ opportunity, onClose }) {
                   <Sparkles className="w-3.5 h-3.5 text-[#4db9a9]/60 group-hover:text-secondary transition-colors duration-200 flex-shrink-0 ml-2" />
                 </button>
               ))}
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
 
@@ -656,7 +660,7 @@ function ChatPanel({ opportunity, onClose }) {
       {/* ── Retry button on error ── */}
       <AnimatePresence>
         {lastMsgIsError && (
-          <motion.div
+          <m.div
             className="px-4 pb-2 flex-shrink-0"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
@@ -669,7 +673,7 @@ function ChatPanel({ opportunity, onClose }) {
               <RotateCcw className="w-3.5 h-3.5" />
               Reintentar respuesta
             </button>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
@@ -708,7 +712,7 @@ function ChatPanel({ opportunity, onClose }) {
           Enter = enviar · Shift+Enter = nueva línea · Información oficial
         </p>
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -751,7 +755,7 @@ export default function OpportunityAIAssistant({ opportunity }) {
       {/* ── Futuristic FAB Widget + Speech Bubble Tooltip (Visible ONLY when chat is closed) ── */}
       <AnimatePresence>
         {!isOpen && (
-          <motion.div
+          <m.div
             key="fab-widget"
             className="fixed bottom-5 right-4 sm:right-6 z-40 flex flex-col items-end"
             initial={{ scale: 0, opacity: 0 }}
@@ -764,7 +768,7 @@ export default function OpportunityAIAssistant({ opportunity }) {
             {/* Floating Speech Bubble Tooltip — shown ONLY on hover when closed */}
             <AnimatePresence>
               {isHovered && (
-                <motion.div
+                <m.div
                   initial={{ opacity: 0, y: 8, scale: 0.9 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 6, scale: 0.9 }}
@@ -780,7 +784,7 @@ export default function OpportunityAIAssistant({ opportunity }) {
                     {/* Tail pointing to the button */}
                     <div className="absolute -bottom-1.5 right-6 sm:right-8 w-3 h-3 bg-white border-r border-b border-gray-100 rotate-45" />
                   </div>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
 
@@ -810,7 +814,7 @@ export default function OpportunityAIAssistant({ opportunity }) {
                 )}
               </div>
             </button>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </>

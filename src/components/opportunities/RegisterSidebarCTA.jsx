@@ -1,9 +1,9 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Link } from "react-router-dom";
 
 const RegisterSidebarCTA = () => {
   return (
-    <motion.div
+    <m.div
       className="flex flex-col items-center gap-3.5 py-4 px-2 border-t border-gray-100 w-full"
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
@@ -39,7 +39,7 @@ const RegisterSidebarCTA = () => {
       >
         Crear cuenta gratis
       </Link>
-    </motion.div>
+    </m.div>
   );
 };
 export default RegisterSidebarCTA;

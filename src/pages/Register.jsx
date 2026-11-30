@@ -7,7 +7,7 @@ import { useAuth } from "../contexts/AuthContext";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 import AuthError from "../components/auth/AuthError";
-import { registerUser, checkEmailExists } from "../services/AuthService";
+import { registerUser } from "../services/AuthService";
 import { registerSchema } from "../utils/validationSchemas";
 
 const Register = () => {
@@ -63,15 +63,7 @@ const Register = () => {
       // 1. Validar datos del formulario
       const validatedData = registerSchema.parse(formData);
 
-      // 2. Verificar si el email ya existe (validación temprana)
-      const emailExists = await checkEmailExists(validatedData.email);
-      if (emailExists) {
-        setFieldErrors({ email: "Este email ya está registrado" });
-        toast.error("El email ya está en uso");
-        return;
-      }
-
-      // 3. Registrar usuario
+      // 2. Registrar usuario (sin consulta previa de correo para evitar enumeración)
       const { user } = await registerUser({
         email: validatedData.email,
         password: validatedData.password,
@@ -83,7 +75,7 @@ const Register = () => {
       }
 
       toast.success(
-        "¡Registro exitoso! Revisa tu email para confirmar tu cuenta.",
+        "¡Cuenta creada! Si el correo no estaba registrado previamente, recibirás un enlace de confirmación en tu bandeja de entrada.",
       );
       navigate("/login");
     } catch (error) {
@@ -97,8 +89,24 @@ const Register = () => {
         setFieldErrors(newFieldErrors);
         toast.error("Por favor, corrige los errores en el formulario");
       } else {
-        const errorMessage =
-          error.message || "Error inesperado durante el registro";
+        const rawMessage = (error?.message || "").toLowerCase();
+        let errorMessage =
+          error?.message || "Error inesperado durante el registro";
+
+        if (rawMessage.includes("rate limit") || error?.status === 429) {
+          errorMessage =
+            "Demasiados intentos de registro. Por favor, espera unos minutos e inténtalo nuevamente.";
+        } else if (rawMessage.includes("password")) {
+          errorMessage =
+            "La contraseña no cumple con los requisitos mínimos de seguridad.";
+        } else if (
+          rawMessage.includes("failed to fetch") ||
+          rawMessage.includes("network")
+        ) {
+          errorMessage =
+            "Error de conexión. Verifica tu internet e inténtalo nuevamente.";
+        }
+
         setError(errorMessage);
         toast.error(errorMessage);
       }

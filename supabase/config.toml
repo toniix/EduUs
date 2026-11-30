@@ -358,7 +358,7 @@ entrypoint = "./functions/create-reminder/index.ts"
 
 [functions.process-reminders]
 enabled = true
-verify_jwt = true
+verify_jwt = false
 import_map = "./functions/process-reminders/deno.json"
 # Uncomment to specify a custom file path to the entrypoint.
 # Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
@@ -369,7 +369,7 @@ entrypoint = "./functions/process-reminders/index.ts"
 
 [functions.send-confirmation-email]
 enabled = true
-verify_jwt = true
+verify_jwt = false
 import_map = "./functions/send-confirmation-email/deno.json"
 # Uncomment to specify a custom file path to the entrypoint.
 # Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
@@ -380,6 +380,17 @@ entrypoint = "./functions/send-confirmation-email/index.ts"
 
 [functions.process-event-reminders]
 enabled = true
-verify_jwt = true
+verify_jwt = false
 import_map = "./functions/process-event-reminders/deno.json"
 entrypoint = "./functions/process-event-reminders/index.ts"
+
+[functions.upload-image]
+enabled = true
+verify_jwt = true
+import_map = "./functions/upload-image/deno.json"
+entrypoint = "./functions/upload-image/index.ts"
+
+[functions.opportunity-ai-chat]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/opportunity-ai-chat/index.ts"

@@ -1,5 +1,19 @@
 import { supabase } from "../lib/supabase";
 
+/**
+ * Sanitiza el término de búsqueda eliminando caracteres de control de PostgREST
+ * antes de interpolarlo en filtros .or(...).
+ * @param {string} search
+ * @returns {string}
+ */
+function sanitizeSearchTerm(search) {
+  if (!search || typeof search !== "string") return "";
+  return search
+    .replace(/[,()"'\\*]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 class OpportunitiesService {
   /**
    * Aplica filtros a las oportunidades
@@ -58,8 +72,9 @@ class OpportunitiesService {
       }
 
       // Búsqueda por texto (título, descripción, ubicación o país)
-      if (search && search.trim() !== "") {
-        const term = `%${search.trim()}%`;
+      const sanitizedSearch = sanitizeSearchTerm(search);
+      if (sanitizedSearch !== "") {
+        const term = `%${sanitizedSearch}%`;
         query = query.or(
           `title.ilike.${term},description.ilike.${term},location.ilike.${term},country.ilike.${term}`,
         );
@@ -361,25 +376,42 @@ class OpportunitiesService {
    */
   async getFilterOptions() {
     try {
-      // Obtener categorías únicas
-      const { data: categories } = await supabase
-        .from("categories")
-        .select("id, name")
-        .order("name", { ascending: true });
+      const [categoriesRes, modalitiesRes, countriesRes] = await Promise.all([
+        supabase
+          .from("categories")
+          .select("id, name")
+          .order("name", { ascending: true }),
+        supabase
+          .from("opportunities")
+          .select("modality")
+          .not("modality", "is", null)
+          .order("modality", { ascending: true }),
+        supabase
+          .from("opportunities")
+          .select("country")
+          .not("country", "is", null)
+          .order("country", { ascending: true }),
+      ]);
 
-      // Obtener modalidades únicas
-      const { data: modalities } = await supabase
-        .from("opportunities")
-        .select("modality")
-        .not("modality", "is", null)
-        .order("modality", { ascending: true });
+      if (categoriesRes.error) {
+        throw new Error(
+          `Error fetching categories filter options: ${categoriesRes.error.message}`,
+        );
+      }
+      if (modalitiesRes.error) {
+        throw new Error(
+          `Error fetching modalities filter options: ${modalitiesRes.error.message}`,
+        );
+      }
+      if (countriesRes.error) {
+        throw new Error(
+          `Error fetching countries filter options: ${countriesRes.error.message}`,
+        );
+      }
 
-      // Obtener países únicos
-      const { data: countries } = await supabase
-        .from("opportunities")
-        .select("country")
-        .not("country", "is", null)
-        .order("country", { ascending: true });
+      const categories = categoriesRes.data || [];
+      const modalities = modalitiesRes.data || [];
+      const countries = countriesRes.data || [];
 
       return {
         modalities: [...new Set(modalities.map((item) => item.modality))],

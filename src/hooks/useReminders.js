@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 export function useReminders() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const { profile, isAuthenticated } = useAuth();
+  const { profile, isAuthenticated, loading: authLoading } = useAuth();
 
   /**
    * Crear recordatorios para una oportunidad
@@ -245,6 +245,7 @@ export function useReminders() {
 
     // Estados
     loading,
+    authLoading,
     error,
 
     // Información del usuario

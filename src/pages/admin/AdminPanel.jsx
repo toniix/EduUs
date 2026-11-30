@@ -1,22 +1,24 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from "react";
 import toast from "react-hot-toast";
 import Sidebar from "../../components/admin/Sidebar";
 import AdminPanelHeader from "../../components/admin/AdminPanelHeader";
-import UsersTab from "../../components/admin/tabs/UsersTab";
-import ContentTab from "../../components/admin/tabs/ContentTab";
-import DashboardTab from "../../components/admin/tabs/DashboardTab";
 import DesktopOnlyWrapper from "../../components/layouts/wrappers/DesktopOnlyWrapper";
+import { SectionLoader } from "../../components/ui/LoadingSpinner";
 import { paginate } from "../../utils/pagination";
 import { getAllProfiles } from "../../services/userService";
 import { opportunitiesService } from "../../services/fetchOpportunityService";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { categoryService } from "../../services/categoryService";
-import CategoriesTab from "../../components/admin/tabs/CategoriesTab";
-import EventsAdminTab from "../../components/admin/tabs/EventsAdminTab";
-import PopupsAdminTab from "../../components/admin/tabs/PopupsAdminTab";
-import RegistrationsTab from "../../components/admin/tabs/RegistrationsTab";
-import ProjectsTab from "../../components/admin/tabs/ProjectsTab";
+
+const UsersTab = lazy(() => import("../../components/admin/tabs/UsersTab"));
+const ContentTab = lazy(() => import("../../components/admin/tabs/ContentTab"));
+const DashboardTab = lazy(() => import("../../components/admin/tabs/DashboardTab"));
+const CategoriesTab = lazy(() => import("../../components/admin/tabs/CategoriesTab"));
+const EventsAdminTab = lazy(() => import("../../components/admin/tabs/EventsAdminTab"));
+const PopupsAdminTab = lazy(() => import("../../components/admin/tabs/PopupsAdminTab"));
+const RegistrationsTab = lazy(() => import("../../components/admin/tabs/RegistrationsTab"));
+const ProjectsTab = lazy(() => import("../../components/admin/tabs/ProjectsTab"));
 
 const ITEMS_PER_PAGE = 10;
 const ADMIN_ONLY_TABS = new Set(["users", "registrations", "projects"]);
@@ -395,7 +397,11 @@ const AdminPanel = () => {
               marginLeft: isSidebarCollapsed ? "5rem" : "16rem",
             }}
           >
-            <div className="w-full mx-auto ">{tabContent}</div>
+            <div className="w-full mx-auto ">
+              <Suspense fallback={<SectionLoader message="Cargando sección..." />}>
+                {tabContent}
+              </Suspense>
+            </div>
           </main>
         </div>
       </div>

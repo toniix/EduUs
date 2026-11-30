@@ -76,12 +76,10 @@ export async function createOpportunity(data) {
 
     // 3. Procesar tags y relacionar
     if (data.tags && Array.isArray(data.tags) && data.tags.length > 0) {
-      const tagIds = [];
-      for (const tagName of data.tags) {
-        const tagId = await getOrCreateTag(tagName);
-        tagIds.push(tagId);
+      const tagIds = await getOrCreateTags(data.tags);
+      if (tagIds.length > 0) {
+        await relateTagsToOpportunity(opportunityId, tagIds);
       }
-      await relateTagsToOpportunity(opportunityId, tagIds);
     }
 
     return { success: true, data: result };
@@ -89,22 +87,54 @@ export async function createOpportunity(data) {
     return { success: false, error: err.message || "Error desconocido" };
   }
 }
-// Busca o crea un tag y retorna su id
-async function getOrCreateTag(name) {
-  if (!name) return null;
-  let { data: tag } = await supabase
+
+// Busca o crea tags en lote y retorna sus ids válidos
+async function getOrCreateTags(tagNames) {
+  if (!Array.isArray(tagNames) || tagNames.length === 0) return [];
+
+  const uniqueNames = [
+    ...new Set(
+      tagNames
+        .map((name) => (typeof name === "string" ? name.trim() : ""))
+        .filter(Boolean),
+    ),
+  ];
+
+  if (uniqueNames.length === 0) return [];
+
+  const { data: existingTags, error: fetchError } = await supabase
     .from("tags")
-    .select("id")
-    .eq("name", name)
-    .single();
-  if (tag) return tag.id;
-  const { data: newTag, error: insertError } = await supabase
-    .from("tags")
-    .insert([{ name }])
-    .select()
-    .single();
-  if (insertError) throw new Error("Error creando tag: " + insertError.message);
-  return newTag.id;
+    .select("id, name")
+    .in("name", uniqueNames);
+
+  if (fetchError) {
+    throw new Error("Error buscando tags: " + fetchError.message);
+  }
+
+  const existingByName = new Map(
+    (existingTags || []).map((tag) => [tag.name, tag.id]),
+  );
+
+  const missingNames = uniqueNames.filter((name) => !existingByName.has(name));
+
+  let createdTags = [];
+  if (missingNames.length > 0) {
+    const { data: insertedTags, error: insertError } = await supabase
+      .from("tags")
+      .insert(missingNames.map((name) => ({ name })))
+      .select("id, name");
+
+    if (insertError) {
+      throw new Error("Error creando tags: " + insertError.message);
+    }
+
+    createdTags = insertedTags || [];
+  }
+
+  return [
+    ...(existingTags || []).map((tag) => tag.id),
+    ...createdTags.map((tag) => tag.id),
+  ].filter(Boolean);
 }
 
 // Relaciona tags con la oportunidad
@@ -395,11 +425,7 @@ export async function updateOpportunity(id, data, userRole = null) {
 
     // Actualizar tags si se proporcionaron
     if (data.tags && Array.isArray(data.tags) && data.tags.length > 0) {
-      // console.log("Processing tags:", data.tags);
-      // Obtener o crear los tags y obtener sus IDs
-      const tagPromises = data.tags.map((tag) => getOrCreateTag(tag));
-      const tagIds = await Promise.all(tagPromises);
-      // console.log("Tag IDs to relate:", tagIds);
+      const tagIds = await getOrCreateTags(data.tags);
 
       if (tagIds.length > 0) {
         // Eliminar relaciones de tags existentes
@@ -496,21 +522,14 @@ export async function deleteOpportunity(id, userRole = null) {
     // console.log("Image URL:", opportunity.image_url);
     if (opportunity.image_url) {
       try {
-        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-        const response = await fetch(
-          `${supabaseUrl}/functions/v1/delete-image`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ imageUrl: opportunity.image_url }),
-          },
-        );
+        const { data: result, error: invokeError } =
+          await supabase.functions.invoke("delete-image", {
+            body: { imageUrl: opportunity.image_url },
+          });
 
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
+        if (invokeError || !result?.success) {
           console.warn(
-            `Warning: Could not delete image from Cloudinary: ${result.error}`,
+            `Warning: Could not delete image from Cloudinary: ${invokeError?.message || result?.error}`,
           );
         }
       } catch (error) {

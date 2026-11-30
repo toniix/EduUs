@@ -3,7 +3,6 @@ import {
   BrowserRouter as Router,
   Routes,
   Route,
-  Outlet,
 } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
 import { Toaster } from "react-hot-toast";
@@ -59,18 +58,17 @@ function App() {
                     <Route path="/nosotros" element={<About />} />
                     <Route path="/unete" element={<JoinUs />} />
                     <Route
+                      path="/edutracker"
                       element={
                         <OpportunitiesProvider>
-                          <Outlet />
+                          <Opportunities />
                         </OpportunitiesProvider>
                       }
-                    >
-                      <Route path="/edutracker" element={<Opportunities />} />
-                      <Route
-                        path="/edutracker/oportunidad/:idOrSlug"
-                        element={<OpportunityDetail />}
-                      />
-                    </Route>
+                    />
+                    <Route
+                      path="/edutracker/oportunidad/:idOrSlug"
+                      element={<OpportunityDetail />}
+                    />
                     <Route path="/terminos" element={<TermsPage />} />
                     <Route path="/privacidad" element={<PrivacyPage />} />
 

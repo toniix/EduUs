@@ -1,5 +1,12 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   getSession,
   signOut as authSignOut,
@@ -28,34 +35,37 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  // Función para inicializar el perfil del usuario
-  const initializeProfile = async (currentUser, profileData = null) => {
+  // Construye el perfil completo del usuario antes de marcar isAuthenticated=true
+  const buildUserProfile = async (currentUser, profileData = null, resolvedRole = null) => {
     try {
-      // Si ya tenemos el profileData, usarlo directamente
       const data = profileData || (await getCurrentUserProfile());
 
-      // Si no existe, usa los datos de Auth
       if (!data) {
-        setProfile({
+        return {
           id: currentUser.id,
           full_name: currentUser?.user_metadata?.full_name || "",
           email: currentUser?.email || "",
-          role: "user",
-        });
-        return;
+          role: resolvedRole || "user",
+        };
       }
-      // Si existe, usa los datos de BD
-      setProfile({
+
+      return {
         id: currentUser.id,
         full_name:
           data?.full_name || currentUser?.user_metadata?.full_name || "",
         email: data?.email || currentUser?.email || "",
         avatar_url: data?.avatar_url || currentUser?.user_metadata?.avatar_url,
-        role: data?.role || "user",
+        role: resolvedRole || data?.role || "user",
         last_login: data?.last_login || null,
-      });
+      };
     } catch (error) {
       console.error("Error cargando perfil:", error);
+      return {
+        id: currentUser.id,
+        full_name: currentUser?.user_metadata?.full_name || "",
+        email: currentUser?.email || "",
+        role: resolvedRole || "user",
+      };
     }
   };
 
@@ -67,7 +77,6 @@ export const AuthProvider = ({ children }) => {
     // Función para procesar autenticación completa (primera carga)
     const handleInitialAuth = async (session) => {
       const currentUser = session?.user ?? null;
-      // console.log(session);
       if (!isMounted) return;
 
       if (!currentUser?.email_confirmed_at) {
@@ -78,8 +87,6 @@ export const AuthProvider = ({ children }) => {
       }
 
       try {
-        setIsAuthenticated(true);
-
         // Ejecutar checkOrCreateProfile y updateLastLogin en paralelo
         const [profileResult] = await Promise.allSettled([
           checkOrCreateProfile(currentUser),
@@ -92,20 +99,29 @@ export const AuthProvider = ({ children }) => {
             ? profileResult.value?.profile
             : null;
 
-        // Obtener el rol del usuario
+        // Obtener el rol del usuario y construir el perfil completo antes de autenticar
         const userRole = await getCurrentUserRole(currentUser.id);
+        const completeProfile = await buildUserProfile(
+          currentUser,
+          profileData,
+          userRole,
+        );
 
-        await initializeProfile(currentUser, profileData);
-
-        // Actualizar el perfil con el rol
         if (isMounted) {
-          setProfile((prev) => ({
-            ...prev,
-            role: userRole,
-          }));
+          setProfile(completeProfile);
+          setIsAuthenticated(true);
         }
       } catch (error) {
         console.error("Error en autenticación:", error);
+        if (isMounted) {
+          setProfile({
+            id: currentUser.id,
+            full_name: currentUser?.user_metadata?.full_name || "",
+            email: currentUser?.email || "",
+            role: "user",
+          });
+          setIsAuthenticated(true);
+        }
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -129,10 +145,14 @@ export const AuthProvider = ({ children }) => {
         if (isMounted) {
           setProfile(null);
           setIsAuthenticated(false);
+          setLoading(false);
         }
       } else if (!lastAuthState?.user && currentUser) {
         // Usuario se acaba de loguear (nuevo inicio de sesión)
         console.log("🟢 Login detectado, procesando autenticación");
+        if (isMounted) {
+          setLoading(true);
+        }
         handleInitialAuth(session);
       }
 
@@ -164,29 +184,29 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   // Función para cerrar sesión
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     await authSignOut();
     setIsAuthenticated(false);
     setProfile(null);
-  };
+  }, []);
 
   // Función para iniciar sesión con Google
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = useCallback(async () => {
     return await authSignInWithGoogle();
-  };
+  }, []);
 
-  // console.log(profile);
-  const value = {
-    profile,
-    loading,
-    isAuthenticated,
-    signOut,
-    signInWithGoogle,
-  };
+  const value = useMemo(
+    () => ({
+      profile,
+      loading,
+      isAuthenticated,
+      signOut,
+      signInWithGoogle,
+    }),
+    [profile, loading, isAuthenticated, signOut, signInWithGoogle],
+  );
 
   return (
-    <AuthContext.Provider value={value}>
-      {!loading && children}
-    </AuthContext.Provider>
+    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
   );
 };
