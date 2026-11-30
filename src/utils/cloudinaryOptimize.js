@@ -20,12 +20,17 @@ export function optimizeCloudinaryUrl(url, options = {}) {
   if (!url.includes("res.cloudinary.com")) return url;
 
   const { width, crop = "fill", gravity = "auto" } = options;
+  const nonGravityCrops = new Set(["limit", "fit", "scale", "mfit"]);
+  const shouldUseGravity = Boolean(gravity) && !nonGravityCrops.has(crop);
 
   // Transformaciones base (formato y calidad automáticos)
   const transforms = ["f_auto", "q_auto"];
 
   if (width) {
-    transforms.push(`w_${width}`, `c_${crop}`, `g_${gravity}`);
+    transforms.push(`w_${width}`, `c_${crop}`);
+    if (shouldUseGravity) {
+      transforms.push(`g_${gravity}`);
+    }
   }
 
   const transformString = transforms.join(",");
@@ -50,7 +55,9 @@ export function optimizeCloudinaryUrl(url, options = {}) {
     // Si ya tiene f_auto y q_auto, no duplicar
     if (existingTransforms.includes("f_auto") && existingTransforms.includes("q_auto")) {
       if (width && !existingTransforms.includes(`w_${width}`)) {
-        const widthTransforms = `w_${width},c_${crop},g_${gravity}`;
+        const widthTransforms = shouldUseGravity
+          ? `w_${width},c_${crop},g_${gravity}`
+          : `w_${width},c_${crop}`;
         const newTransforms = existingTransforms
           ? `${existingTransforms.replace(/\/$/, "")},${widthTransforms}/`
           : `${widthTransforms}/`;

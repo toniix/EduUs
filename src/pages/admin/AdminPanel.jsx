@@ -14,6 +14,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { categoryService } from "../../services/categoryService";
 import CategoriesTab from "../../components/admin/tabs/CategoriesTab";
 import EventsAdminTab from "../../components/admin/tabs/EventsAdminTab";
+import PopupsAdminTab from "../../components/admin/tabs/PopupsAdminTab";
 import RegistrationsTab from "../../components/admin/tabs/RegistrationsTab";
 import ProjectsTab from "../../components/admin/tabs/ProjectsTab";
 
@@ -313,6 +314,8 @@ const AdminPanel = () => {
         return <CategoriesTab onCategoriesChange={setCategories} />;
       case "events":
         return <EventsAdminTab />;
+      case "popups":
+        return <PopupsAdminTab />;
       case "registrations":
         if (!isAdmin)
           return (

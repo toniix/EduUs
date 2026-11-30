@@ -324,3 +324,42 @@ export const eventRegistrationSchema = z
       path: ["dni"],
     },
   );
+
+// Esquema de validación para pop-ups de imagen en el Home
+export const homePopupSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(3, "El título debe tener al menos 3 caracteres.")
+    .max(120, "El título no puede exceder 120 caracteres."),
+  alt_text: z
+    .string()
+    .trim()
+    .min(3, "El texto alternativo es obligatorio (mínimo 3 caracteres).")
+    .max(200, "El texto alternativo no puede exceder 200 caracteres."),
+  link_url: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .or(z.literal(""))
+    .refine(
+      (val) => {
+        if (!val) return true;
+        if (val.startsWith("/")) return true;
+        try {
+          const parsed = new URL(val);
+          return parsed.protocol === "http:" || parsed.protocol === "https:";
+        } catch {
+          return false;
+        }
+      },
+      {
+        message:
+          "Ingresa una ruta interna (/...) o una URL válida que comience con http:// o https://.",
+      },
+    ),
+  open_in_new_tab: z.boolean().optional().default(true),
+  is_active: z.boolean().optional().default(false),
+  expires_at: z.string().optional().nullable().or(z.literal("")),
+});
