@@ -448,7 +448,8 @@ class EventsService {
 
   /**
    * Registra a un usuario en un evento.
-   * Verifica cupos disponibles antes de insertar.
+   * Ejecuta el RPC atómico register_for_event para evitar condiciones de carrera en cupos,
+   * con fallback seguro si la función RPC aún no está desplegada en el entorno.
    * @returns {Promise<{success: boolean, data: null, error: string|null}>}
    */
   async registerForEvent(
@@ -467,14 +468,57 @@ class EventsService {
     },
   ) {
     try {
-      // 1. Obtener datos del evento para cupos
+      const normalizedEmail = email?.trim().toLowerCase() || "";
+
+      // Obtener usuario autenticado (opcional)
+      const { data: userData } = await supabase.auth.getUser();
+      const userId = userData?.user?.id ?? null;
+
+      // 1. Intentar inscripción atómica vía RPC
+      const { data: rpcResult, error: rpcError } = await supabase.rpc(
+        "register_for_event",
+        {
+          p_event_id: eventId,
+          p_name: name,
+          p_email: normalizedEmail,
+          p_career: career ?? null,
+          p_dni: dni ?? null,
+          p_phone: phone ?? null,
+          p_age: age ?? null,
+          p_occupation: occupation ?? null,
+          p_interest_reason: interest_reason ?? null,
+          p_referral_source: referral_source ?? null,
+          p_is_student_at_location: Boolean(is_student_at_location),
+          p_user_id: userId,
+        },
+      );
+
+      if (!rpcError) {
+        if (rpcResult?.success) {
+          return { success: true, data: null, error: null };
+        }
+        return {
+          success: false,
+          data: null,
+          error:
+            rpcResult?.error ||
+            "Error al procesar tu inscripción. Intenta de nuevo.",
+        };
+      }
+
+      // Si el error NO corresponde a función RPC inexistente, propagar el error
+      if (rpcError.code !== "PGRST202" && rpcError.code !== "42883") {
+        throw new Error(rpcError.message);
+      }
+
+      // 2. Fallback retrocompatible si el RPC aún no fue desplegado en la BD
       const { data: eventRow, error: eventErr } = await supabase
         .from("events")
-        .select("id, capacity, registrations:event_registrations(count)")
+        .select("id, capacity, status")
         .eq("id", eventId)
         .single();
 
-      if (eventErr || !eventRow) {
+      if (eventErr || !eventRow || eventRow.status !== "published") {
         return {
           success: false,
           data: null,
@@ -482,8 +526,19 @@ class EventsService {
         };
       }
 
-      const currentCount = eventRow.registrations?.[0]?.count ?? 0;
-      if (eventRow.capacity !== null && currentCount >= eventRow.capacity) {
+      // Contar únicamente inscripciones activas (registered / attended)
+      const { count: activeCount, error: countErr } = await supabase
+        .from("event_registrations")
+        .select("id", { count: "exact", head: true })
+        .eq("event_id", eventId)
+        .in("status", ["registered", "attended"]);
+
+      if (countErr) throw new Error(countErr.message);
+
+      if (
+        eventRow.capacity !== null &&
+        (activeCount ?? 0) >= eventRow.capacity
+      ) {
         return {
           success: false,
           data: null,
@@ -491,16 +546,19 @@ class EventsService {
         };
       }
 
-      // 2. Verificar si ya existe una inscripción con este correo
+      // Verificar si ya existe una inscripción con este correo
       const { data: existing } = await supabase
         .from("event_registrations")
         .select("id, status")
         .eq("event_id", eventId)
-        .eq("email", email)
+        .ilike("email", normalizedEmail)
         .maybeSingle();
 
       if (existing) {
-        if (existing.status === "registered") {
+        if (
+          existing.status === "registered" ||
+          existing.status === "attended"
+        ) {
           return {
             success: false,
             data: null,
@@ -533,16 +591,12 @@ class EventsService {
         };
       }
 
-      // Obtener usuario autenticado (opcional)
-      const { data: userData } = await supabase.auth.getUser();
-      const userId = userData?.user?.id ?? null;
-
       const { error } = await supabase.from("event_registrations").insert([
         {
           event_id: eventId,
           user_id: userId,
           name,
-          email,
+          email: normalizedEmail,
           career,
           dni,
           phone,
