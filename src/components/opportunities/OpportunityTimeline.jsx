@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import {
   CheckCircle2,
   Clock,
@@ -18,7 +18,7 @@ function TimelineStep({ step, index, total }) {
   const isFirst = index === 0;
 
   return (
-    <motion.div
+    <m.div
       className="relative flex gap-4 lg:flex-col lg:gap-3 lg:p-5 lg:rounded-2xl lg:border lg:border-gray-100 lg:bg-gray-50/20 lg:hover:bg-white lg:hover:shadow-md lg:hover:border-primary/20 lg:transition-all lg:duration-300"
       initial={{ opacity: 0, x: -16 }}
       whileInView={{ opacity: 1, x: 0 }}
@@ -81,7 +81,7 @@ function TimelineStep({ step, index, total }) {
           {step.description}
         </p>
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -90,7 +90,7 @@ export default function OpportunityTimeline({ steps }) {
   if (!steps || steps.length === 0) return null;
 
   return (
-    <motion.section
+    <m.section
       aria-label="Timeline de postulación"
       className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden"
       initial={{ opacity: 0, y: 24 }}
@@ -137,6 +137,6 @@ export default function OpportunityTimeline({ steps }) {
           </p>
         </div>
       </div>
-    </motion.section>
+    </m.section>
   );
 }

@@ -1,7 +1,7 @@
 import { useState, useEffect, useReducer, useCallback } from "react";
 import { ArrowRight, Mail, Globe, FileText } from "lucide-react";
 import { FaFacebook, FaInstagram, FaLinkedin } from "react-icons/fa";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useReminders } from "../../hooks/useReminders";
 import toast from "react-hot-toast";
 import { useLoginRedirect } from "../../hooks/useLoginRedirect";
@@ -160,7 +160,7 @@ export default function OpportunitySidebar({
   return (
     <div className="space-y-4">
       {/* ── Tarjeta principal sticky ── */}
-      <motion.div
+      <m.div
         className="bg-white rounded-2xl border border-gray-100 shadow-sm sticky top-24 overflow-hidden"
         initial={{ opacity: 0, x: 20 }}
         animate={{ opacity: 1, x: 0 }}
@@ -336,7 +336,7 @@ export default function OpportunitySidebar({
             </div>
           </div>
         )}
-      </motion.div>
+      </m.div>
     </div>
   );
 }

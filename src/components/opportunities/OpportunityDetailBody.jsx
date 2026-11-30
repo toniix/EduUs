@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import {
   CheckCircle2,
   Star,
@@ -39,7 +39,7 @@ const DetailBody = ({
   parsedBenefits,
 }) => {
   return (
-    <motion.div
+    <m.div
       className="space-y-6"
       variants={containerVariants}
       initial="hidden"
@@ -47,7 +47,7 @@ const DetailBody = ({
       viewport={{ once: true, amount: 0.1 }}
     >
       {/* Sección 1: Descripción - Tarjeta Premium Ampliada */}
-      <motion.div
+      <m.div
         variants={itemVariants}
         className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 relative overflow-hidden"
       >
@@ -65,11 +65,11 @@ const DetailBody = ({
         <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line max-w-prose relative z-10">
           {description}
         </p>
-      </motion.div>
+      </m.div>
 
       {/* Sección 2: Audiencia / Candidato Ideal (Bento Target) */}
       {audience && (
-        <motion.div
+        <m.div
           variants={itemVariants}
           className="bg-gradient-to-br from-secondary/10 via-secondary/5 to-transparent rounded-2xl border border-secondary/20 shadow-sm p-6 relative overflow-hidden"
         >
@@ -90,14 +90,14 @@ const DetailBody = ({
               </p>
             </div>
           </div>
-        </motion.div>
+        </m.div>
       )}
 
       {/* Sección 3: Requisitos y Beneficios en Bento-Grid asimétrico */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Columna Requisitos */}
         {parsedRequirements && parsedRequirements.length > 0 && (
-          <motion.div
+          <m.div
             variants={itemVariants}
             className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 hover:shadow-md transition-all duration-300 relative overflow-hidden"
           >
@@ -115,7 +115,7 @@ const DetailBody = ({
 
             <ul className="space-y-3.5">
               {parsedRequirements.map((req, i) => (
-                <motion.li
+                <m.li
                   key={req}
                   className="flex items-start gap-3"
                   initial={{ opacity: 0, x: -8 }}
@@ -127,15 +127,15 @@ const DetailBody = ({
                   <span className="text-sm text-gray-600 leading-relaxed">
                     {req}
                   </span>
-                </motion.li>
+                </m.li>
               ))}
             </ul>
-          </motion.div>
+          </m.div>
         )}
 
         {/* Columna Beneficios */}
         {parsedBenefits && parsedBenefits.length > 0 && (
-          <motion.div
+          <m.div
             variants={itemVariants}
             className="bg-gradient-to-br from-white via-white to-secondary/5 rounded-2xl border border-gray-100 shadow-sm p-6 hover:shadow-md transition-all duration-300 relative overflow-hidden"
           >
@@ -153,7 +153,7 @@ const DetailBody = ({
 
             <ul className="space-y-3.5">
               {parsedBenefits.map((benefit, i) => (
-                <motion.li
+                <m.li
                   key={benefit}
                   className="flex items-start gap-3"
                   initial={{ opacity: 0, x: -8 }}
@@ -167,13 +167,13 @@ const DetailBody = ({
                   <span className="text-sm text-gray-600 leading-relaxed">
                     {benefit}
                   </span>
-                </motion.li>
+                </m.li>
               ))}
             </ul>
-          </motion.div>
+          </m.div>
         )}
       </div>
-    </motion.div>
+    </m.div>
   );
 };
 

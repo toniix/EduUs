@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useOpportunity } from "../../hooks/useOpportunities";
 import { ChevronLeft } from "lucide-react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { statusColors } from "../../utils/opportunity";
 
 // Estados de carga / error
@@ -141,7 +141,7 @@ const OpportunityDetail = () => {
       <div className="min-h-screen bg-secondary/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Breadcrumb */}
-          <motion.nav
+          <m.nav
             className="mb-6"
             initial={{ opacity: 0, x: -8 }}
             animate={{ opacity: 1, x: 0 }}
@@ -154,7 +154,7 @@ const OpportunityDetail = () => {
               <ChevronLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
               Volver a oportunidades
             </Link>
-          </motion.nav>
+          </m.nav>
 
           {/* Layout principal: 2 col en desktop */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

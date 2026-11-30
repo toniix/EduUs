@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { Play, Video, ExternalLink } from "lucide-react";
 
 /* ─── Detectores de plataforma ───────────────────────────────── */
@@ -86,7 +86,7 @@ function EmbedPlayer({ resolved, videoTitle }) {
   return (
     <AnimatePresence mode="wait">
       {!isPlaying ? (
-        <motion.div
+        <m.div
           key="thumbnail"
           className="absolute inset-0 w-full h-full cursor-pointer"
           onClick={() => setIsPlaying(true)}
@@ -117,13 +117,13 @@ function EmbedPlayer({ resolved, videoTitle }) {
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent group-hover:opacity-70 transition-opacity duration-300" />
 
           <div className="absolute inset-0 flex items-center justify-center">
-            <motion.div
+            <m.div
               className="w-16 h-16 rounded-full bg-primary text-white flex items-center justify-center shadow-xl shadow-primary/30 border border-white/20"
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.95 }}
             >
               <Play className="w-6 h-6 fill-current translate-x-0.5" />
-            </motion.div>
+            </m.div>
           </div>
 
           <div className="absolute bottom-4 left-4 right-4 text-left pointer-events-none">
@@ -134,9 +134,9 @@ function EmbedPlayer({ resolved, videoTitle }) {
               {videoTitle}
             </p>
           </div>
-        </motion.div>
+        </m.div>
       ) : (
-        <motion.div
+        <m.div
           key="player"
           className="w-full h-full"
           initial={{ opacity: 0 }}
@@ -159,7 +159,7 @@ function EmbedPlayer({ resolved, videoTitle }) {
               className="w-full h-full border-0"
             />
           )}
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );
@@ -173,7 +173,7 @@ export default function OpportunityVideoSection({ video }) {
   const videoTitle = video.title || "Video informativo de la oportunidad";
 
   return (
-    <motion.section
+    <m.section
       aria-label="Video informativo"
       className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden"
       initial={{ opacity: 0, y: 24 }}
@@ -219,6 +219,6 @@ export default function OpportunityVideoSection({ video }) {
           )}
         </div>
       </div>
-    </motion.section>
+    </m.section>
   );
 }
