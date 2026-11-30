@@ -17,7 +17,7 @@ const NAV_ITEMS = [
 export default function Header() {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const location = useLocation();
   const drawerRef = useRef(null);
 
@@ -126,7 +126,12 @@ export default function Header() {
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button> */}
 
-            {isAuthenticated ? (
+            {authLoading ? (
+              <div
+                className="h-9 w-28 rounded-xl bg-gray-200/70 animate-pulse"
+                aria-hidden="true"
+              />
+            ) : isAuthenticated ? (
               <UserMenu />
             ) : (
               <Link to="/login">
@@ -235,7 +240,12 @@ export default function Header() {
             </button>
           </div> */}
 
-          {isAuthenticated ? (
+          {authLoading ? (
+            <div
+              className="h-10 w-full rounded-xl bg-gray-200/70 animate-pulse"
+              aria-hidden="true"
+            />
+          ) : isAuthenticated ? (
             <UserMenuMobile onItemClick={() => setIsOpen(false)} />
           ) : (
             <Link

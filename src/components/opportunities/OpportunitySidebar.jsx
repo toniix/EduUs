@@ -87,7 +87,9 @@ export default function OpportunitySidebar({
     checkExistingReminders,
     deleteOpportunityReminders,
     loading,
+    authLoading,
     error,
+    profile,
     isAuthenticated,
   } = useReminders();
 
@@ -110,14 +112,14 @@ export default function OpportunitySidebar({
     const existing = await checkExistingReminders(opportunityId);
     dispatchReminder({ type: "LOAD_REMINDERS", payload: existing });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opportunityId]);
+  }, [opportunityId, profile?.id]);
 
   useEffect(() => {
-    if (opportunityId && isAuthenticated) {
+    if (opportunityId && isAuthenticated && profile?.id) {
       loadExistingReminders();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opportunityId, isAuthenticated]);
+  }, [opportunityId, isAuthenticated, profile?.id]);
 
   const handleToggleReminder = (day) => {
     setSelectedDays((prev) =>
@@ -215,6 +217,7 @@ export default function OpportunitySidebar({
           {/* Sección de recordatorios */}
           <ReminderSection
             isAuthenticated={isAuthenticated}
+            authLoading={authLoading}
             isExpired={isExpired}
             reminderState={reminderState}
             dispatchReminder={dispatchReminder}

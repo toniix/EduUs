@@ -27,7 +27,7 @@ import RegisterSidebarCTA from "./RegisterSidebarCTA";
 const OpportunityDetail = () => {
   const { idOrSlug } = useParams();
   const { opportunity, loading, error } = useOpportunity(idOrSlug);
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -219,7 +219,7 @@ const OpportunityDetail = () => {
               )}
 
               {/* CTA de Registro (Al final en móviles, pero antes de Otras Oportunidades en desktop) */}
-              {!isAuthenticated && (
+              {!authLoading && !isAuthenticated && (
                 <div className="order-4 lg:order-none lg:mb-6">
                   <RegisterSidebarCTA />
                 </div>
