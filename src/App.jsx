@@ -5,6 +5,7 @@ import {
   Route,
 } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 import { Toaster } from "react-hot-toast";
 import { LazyMotion, domAnimation } from "framer-motion";
 import { AuthProvider } from "./contexts/AuthContext";
@@ -46,6 +47,7 @@ function App() {
     <LazyMotion features={domAnimation}>
       <div className="min-h-screen flex flex-col">
         <Analytics />
+        <SpeedInsights />
         <AuthProvider>
           <ThemeProvider>
             <Router>
