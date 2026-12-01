@@ -12,6 +12,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.49.3",
     "@vercel/analytics": "^1.5.0",
+    "@vercel/speed-insights": "^2.1.1",
     "@vitejs/plugin-react": "^6.0.2",
     "framer-motion": "^12.38.0",
     "lucide-react": "^0.484.0",

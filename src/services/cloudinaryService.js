@@ -1,4 +1,4 @@
-import { supabase } from "../lib/supabase";
+import { supabase, supabaseUrl, supabasePublishableKey } from "../lib/supabase";
 
 /**
  * Sube una imagen a Cloudinary a través de la Edge Function de Supabase.
@@ -20,13 +20,13 @@ export async function uploadImageToCloudinary(file) {
   const formData = new FormData();
   formData.append("file", file);
 
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
   const response = await fetch(
     `${supabaseUrl}/functions/v1/upload-image`,
     {
       method: "POST",
       headers: {
         Authorization: `Bearer ${session.access_token}`,
+        ...(supabasePublishableKey ? { apikey: supabasePublishableKey } : {}),
       },
       body: formData,
     },

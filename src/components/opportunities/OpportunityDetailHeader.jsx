@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import {
   Share2,
   Building,
@@ -74,7 +74,7 @@ const DetailHeader = ({
   const isActive = status === "active";
 
   return (
-    <motion.article
+    <m.article
       className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
@@ -83,7 +83,7 @@ const DetailHeader = ({
       {/* Hero image */}
       {image_url && (
         <div className="relative h-56 sm:h-72 overflow-hidden bg-gray-100">
-          <motion.img
+          <m.img
             src={optimizeCloudinaryUrl(image_url, { width: 900 })}
             alt={`Imagen de la oportunidad: ${title}`}
             className="w-full h-full object-cover"
@@ -262,7 +262,7 @@ const DetailHeader = ({
           </div>
         )}
       </div>
-    </motion.article>
+    </m.article>
   );
 };
 

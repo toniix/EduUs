@@ -1,41 +1,50 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
-export const ThemeContext = createContext({
-  isDark: false,
-  toggleDarkMode: () => {},
-});
+export const ThemeContext = createContext(undefined);
 
 export const ThemeProvider = ({ children }) => {
   const [isDark, setIsDark] = useState(() => {
-    const savedTheme = localStorage.getItem("theme");
-    if (savedTheme) {
-      return savedTheme === "dark";
+    try {
+      const savedTheme = localStorage.getItem("theme");
+      if (savedTheme) {
+        return savedTheme === "dark";
+      }
+    } catch {
+      // Ignorar errores de acceso a localStorage (modo privado / restricciones)
     }
-    const systemPrefersDark = window.matchMedia(
-      "(prefers-color-scheme: dark)",
-    ).matches;
-    return systemPrefersDark;
+    return (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches
+    );
   });
 
-  const toggleDarkMode = () => setIsDark((prev) => !prev);
+  const toggleDarkMode = useCallback(() => {
+    setIsDark((prev) => !prev);
+  }, []);
 
   useEffect(() => {
-    // Actualizar el DOM y localStorage
-    // if (isDark) {
-    // document.documentElement.classList.add("dark");
-    // localStorage.setItem("theme", "dark");
-    // } else {
-    // document.documentElement.classList.remove("dark");
-    // localStorage.setItem("theme", "light");
-    // }
-    localStorage.setItem("theme", isDark ? "dark" : "light");
+    try {
+      localStorage.setItem("theme", isDark ? "dark" : "light");
+    } catch {
+      // Ignorar errores de escritura en localStorage
+    }
   }, [isDark]);
 
+  const value = useMemo(
+    () => ({ toggleDarkMode, isDark }),
+    [toggleDarkMode, isDark],
+  );
+
   return (
-    <ThemeContext.Provider value={{ toggleDarkMode, isDark }}>
-      {children}
-    </ThemeContext.Provider>
+    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
   );
 };
 

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { opportunitiesService } from "../../services/fetchOpportunityService";
 import { optimizeCloudinaryUrl } from "../../utils/cloudinaryOptimize";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 
 export default function OtherOpportunitiesList({ currentOpportunityId }) {
   const [opportunities, setOpportunities] = useState([]);
@@ -53,7 +53,7 @@ export default function OtherOpportunitiesList({ currentOpportunityId }) {
   }
 
   return (
-    <motion.div
+    <m.div
       className="bg-white rounded-2xl border border-gray-100 p-5 space-y-4 shadow-sm"
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
@@ -97,6 +97,6 @@ export default function OtherOpportunitiesList({ currentOpportunityId }) {
           </Link>
         ))}
       </div>
-    </motion.div>
+    </m.div>
   );
 }

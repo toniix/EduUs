@@ -2,6 +2,7 @@ import { Bell, Check, X, Settings, BellRing } from "lucide-react";
 
 const ReminderSection = ({
   isAuthenticated,
+  authLoading = false,
   isExpired,
   reminderState,
   dispatchReminder,
@@ -19,6 +20,15 @@ const ReminderSection = ({
     reminderState;
 
   if (isExpired) return null;
+
+  if (authLoading) {
+    return (
+      <div
+        className="mt-6 mb-6 h-24 rounded-xl bg-gray-100/80 animate-pulse"
+        aria-hidden="true"
+      />
+    );
+  }
 
   if (!isAuthenticated) {
     return (

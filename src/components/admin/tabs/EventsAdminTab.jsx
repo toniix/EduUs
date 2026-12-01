@@ -40,6 +40,7 @@ export default function EventsAdminTab() {
   const [showForm, setShowForm] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null); // para editar
   const [drawerEvent, setDrawerEvent] = useState(null); // para el drawer de detalles
+  const [failedBanners, setFailedBanners] = useState(() => new Set());
   const [confirmModal, setConfirmModal] = useState({
     open: false,
     title: "",
@@ -408,16 +409,19 @@ export default function EventsAdminTab() {
                         {/* Banner thumbnail */}
                         <td className={tdClass}>
                           <div className="w-14 h-10 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
-                            {event.banner_url ? (
+                            {event.banner_url && !failedBanners.has(event.id) ? (
                               <img
                                 src={optimizeCloudinaryUrl(event.banner_url, {
                                   width: 100,
                                 })}
                                 alt={event.title}
                                 className="w-full h-full object-cover"
-                                onError={(e) => {
-                                  e.currentTarget.parentElement.innerHTML =
-                                    '<div class="w-full h-full flex items-center justify-center text-gray-300 text-xs">Sin banner</div>';
+                                onError={() => {
+                                  setFailedBanners((prev) => {
+                                    const next = new Set(prev);
+                                    next.add(event.id);
+                                    return next;
+                                  });
                                 }}
                               />
                             ) : (

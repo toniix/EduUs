@@ -1,26 +1,5 @@
 import { supabase } from "../lib/supabase";
 
-// Función para verificar si el email ya existe
-export const checkEmailExists = async (email) => {
-  try {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("email")
-      .eq("email", email.toLowerCase()) // Normalizar a minúsculas
-      .single();
-
-    if (error && error.code !== "PGRST116") {
-      // PGRST116 = "No rows found" - esto es lo que queremos
-      throw error;
-    }
-
-    return !!data; // Retorna true si existe, false si no existe
-  } catch (error) {
-    console.error("Error verificando email:", error);
-    throw new Error("Error al verificar email");
-  }
-};
-
 // Función mejorada de registro con validación
 export const registerUser = async ({ email, password, name }) => {
   // Proceder con el registro

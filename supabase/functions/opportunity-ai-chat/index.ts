@@ -26,25 +26,80 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildOpportunityContext } from "./context-builder.ts";
 import { fetchLLMStream, type ChatMessage } from "./ai-client.ts";
+import { getCorsHeaders, getSupabaseAdminKey } from "../_shared/security.ts";
 
-// ─── CORS Headers ─────────────────────────────────────────────────────────────
+// ─── Rate limiting (in-memory sliding window per IP) ─────────────────────────
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 15;
+const ipRequestLog = new Map<string, number[]>();
+
+function getClientIp(req: Request): string {
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+
+  return "unknown";
+}
+
+function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const cutoff = now - RATE_LIMIT_WINDOW_MS;
+
+  // Periodic cleanup to keep memory bounded
+  if (ipRequestLog.size > 1000) {
+    for (const [key, timestamps] of ipRequestLog.entries()) {
+      const recent = timestamps.filter((t) => t > cutoff);
+      if (recent.length === 0) {
+        ipRequestLog.delete(key);
+      } else {
+        ipRequestLog.set(key, recent);
+      }
+    }
+  }
+
+  const existing = ipRequestLog.get(ip) ?? [];
+  const recent = existing.filter((t) => t > cutoff);
+
+  if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
+    ipRequestLog.set(ip, recent);
+    const oldest = recent[0];
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + RATE_LIMIT_WINDOW_MS - now) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+
+  recent.push(now);
+  ipRequestLog.set(ip, recent);
+  return { allowed: true, retryAfterSec: 0 };
+}
 
 // ─── Response helpers ─────────────────────────────────────────────────────────
 
-function jsonError(message: string, status = 400): Response {
+function jsonError(
+  message: string,
+  corsHeaders: Record<string, string>,
+  status = 400,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify({ error: message }), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: {
+      ...corsHeaders,
+      ...(extraHeaders ?? {}),
+      "Content-Type": "application/json",
+    },
   });
 }
 
-function sseResponse(readable: ReadableStream<Uint8Array>): Response {
+function sseResponse(
+  readable: ReadableStream<Uint8Array>,
+  corsHeaders: Record<string, string>,
+): Response {
   return new Response(readable, {
     headers: {
       ...corsHeaders,
@@ -128,13 +183,27 @@ function transformOpenAIStream(
 // ─── Handler ──────────────────────────────────────────────────────────────────
 
 serve(async (req: Request) => {
+  const corsHeaders = getCorsHeaders(req);
+
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
   if (req.method !== "POST") {
-    return jsonError("Method Not Allowed", 405);
+    return jsonError("Method Not Allowed", corsHeaders, 405);
+  }
+
+  // ── 0. Per-IP sliding-window rate limiting ───────────────────────────────
+  const clientIp = getClientIp(req);
+  const rateLimit = checkRateLimit(clientIp);
+  if (!rateLimit.allowed) {
+    return jsonError(
+      "Has superado el límite de consultas. Por favor, espera un minuto e inténtalo de nuevo.",
+      corsHeaders,
+      429,
+      { "Retry-After": String(rateLimit.retryAfterSec) },
+    );
   }
 
   // ── 1. Parse and validate body ───────────────────────────────────────────
@@ -147,30 +216,46 @@ serve(async (req: Request) => {
   try {
     body = await req.json();
   } catch {
-    return jsonError("El cuerpo de la solicitud no es JSON válido.");
+    return jsonError("El cuerpo de la solicitud no es JSON válido.", corsHeaders);
   }
 
   const { opportunityId, question, history = [] } = body;
 
   if (!opportunityId || typeof opportunityId !== "string") {
-    return jsonError("El campo 'opportunityId' es requerido y debe ser un string.");
+    return jsonError(
+      "El campo 'opportunityId' es requerido y debe ser un string.",
+      corsHeaders,
+    );
   }
 
   if (!question || typeof question !== "string" || question.trim().length === 0) {
-    return jsonError("El campo 'question' es requerido y no puede estar vacío.");
+    return jsonError(
+      "El campo 'question' es requerido y no puede estar vacío.",
+      corsHeaders,
+    );
   }
 
   if (question.trim().length > 1000) {
-    return jsonError("La pregunta excede el límite de 1000 caracteres.");
+    return jsonError(
+      "La pregunta excede el límite de 1000 caracteres.",
+      corsHeaders,
+    );
+  }
+
+  if (history !== undefined && !Array.isArray(history)) {
+    return jsonError(
+      "El campo 'history' debe ser una lista de mensajes.",
+      corsHeaders,
+    );
   }
 
   // ── 2. Fetch opportunity from Supabase ───────────────────────────────────
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const supabaseServiceKey = getSupabaseAdminKey();
 
   if (!supabaseUrl || !supabaseServiceKey) {
-    console.error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
-    return jsonError("Error de configuración del servidor.", 500);
+    console.error("Missing SUPABASE_URL or SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY");
+    return jsonError("Error de configuración del servidor.", corsHeaders, 500);
   }
 
   const supabase = createClient(supabaseUrl, supabaseServiceKey);
@@ -187,21 +272,25 @@ serve(async (req: Request) => {
 
   if (dbError) {
     console.error("Supabase error fetching opportunity:", dbError);
-    return jsonError("No se pudo obtener la información de la oportunidad.", 404);
+    return jsonError(
+      "No se pudo obtener la información de la oportunidad.",
+      corsHeaders,
+      404,
+    );
   }
 
   if (!opportunity) {
-    return jsonError("Oportunidad no encontrada.", 404);
+    return jsonError("Oportunidad no encontrada.", corsHeaders, 404);
   }
 
   if (opportunity.is_published === false) {
-    return jsonError("Oportunidad no disponible.", 403);
+    return jsonError("Oportunidad no disponible.", corsHeaders, 403);
   }
 
   // ── 3. Build context ─────────────────────────────────────────────────────
   const context = buildOpportunityContext(opportunity);
 
-  // ── 4. Sanitize history ──────────────────────────────────────────────────
+  // ── 4. Sanitize history (max 10 turns, max 1500 chars each) ──────────────
   const sanitizedHistory: ChatMessage[] = Array.isArray(history)
     ? history
         .filter(
@@ -213,7 +302,7 @@ serve(async (req: Request) => {
         .slice(-10)
         .map((m) => ({
           role: m.role,
-          content: m.content.slice(0, 2000),
+          content: m.content.slice(0, 1500),
         }))
     : [];
 
@@ -223,10 +312,14 @@ serve(async (req: Request) => {
     llmResponse = await fetchLLMStream(context, question.trim(), sanitizedHistory);
   } catch (err) {
     console.error("LLM fetch error:", err);
-    return jsonError("El asistente no está disponible en este momento.", 503);
+    return jsonError(
+      "El asistente no está disponible en este momento.",
+      corsHeaders,
+      503,
+    );
   }
 
   // ── 6. Transform and stream to client ────────────────────────────────────
   const outputStream = transformOpenAIStream(llmResponse.body!);
-  return sseResponse(outputStream);
+  return sseResponse(outputStream, corsHeaders);
 });

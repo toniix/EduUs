@@ -1,11 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { getCorsHeaders, verifyUserAndRole } from "../_shared/security.ts"
 
 serve(async (req) => {
+  const corsHeaders = getCorsHeaders(req)
+
   // Manejar preflight OPTIONS request
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -19,11 +17,41 @@ serve(async (req) => {
   }
 
   try {
+    // Verificar autenticación y rol (solo admin o editor)
+    const auth = await verifyUserAndRole(req, ['admin', 'editor'])
+    if (!auth.ok) {
+      return new Response(
+        JSON.stringify({ success: false, error: auth.error }),
+        { status: auth.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
     const { imageUrl } = await req.json()
     
-    if (!imageUrl) {
+    if (!imageUrl || typeof imageUrl !== 'string') {
       return new Response(
         JSON.stringify({ success: false, error: 'Image URL is required' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // Validar que imageUrl sea una URL válida de https://res.cloudinary.com/
+    let parsedUrl: URL
+    try {
+      parsedUrl = new URL(imageUrl)
+    } catch {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Invalid Cloudinary URL' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (
+      parsedUrl.protocol !== 'https:' ||
+      parsedUrl.hostname !== 'res.cloudinary.com'
+    ) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Only https://res.cloudinary.com/ URLs are allowed' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }

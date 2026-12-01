@@ -12,29 +12,51 @@ Disallow: /api/
 # AI Crawlers — acceso explícito para visibilidad en buscadores IA
 User-agent: GPTBot
 Allow: /
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: Google-Extended
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: Anthropic-ai
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: Bytespider
-Allow: /
-
-# Bloquear rutas privadas para todos los bots (redundante pero explícito)
-User-agent: *
 Disallow: /adminpanel
 Disallow: /perfil
 Disallow: /auth/
+Disallow: /api/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /adminpanel
+Disallow: /perfil
+Disallow: /auth/
+Disallow: /api/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /adminpanel
+Disallow: /perfil
+Disallow: /auth/
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /adminpanel
+Disallow: /perfil
+Disallow: /auth/
+Disallow: /api/
+
+User-agent: Anthropic-ai
+Allow: /
+Disallow: /adminpanel
+Disallow: /perfil
+Disallow: /auth/
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /adminpanel
+Disallow: /perfil
+Disallow: /auth/
+Disallow: /api/
+
+User-agent: Bytespider
+Allow: /
+Disallow: /adminpanel
+Disallow: /perfil
+Disallow: /auth/
+Disallow: /api/
 
 Sitemap: https://eduus.club/sitemap.xml
